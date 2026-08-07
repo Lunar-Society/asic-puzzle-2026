@@ -561,7 +561,7 @@ def solve_bits(
     netlist: Netlist,
     length: int,
     timeout_ms: int,
-) -> list[int]:
+) -> tuple[list[int], bool | None]:
     simulator = Simulator(netlist)
     relevant = success_cone(netlist)
     unsupported = {
@@ -593,10 +593,27 @@ def solve_bits(
     if status != z3.sat:
         raise RuntimeError(f"solver returned {status}")
     model = solver.model()
-    return [
+    bits = [
         int(z3.is_true(model.eval(bit, model_completion=True)))
         for bit in input_bits
     ]
+    solver.add(
+        z3.Or(
+            *[
+                input_bit != bool(value)
+                for input_bit, value in zip(input_bits, bits, strict=True)
+            ]
+        )
+    )
+    second_status = solver.check()
+    unique = (
+        True
+        if second_status == z3.unsat
+        else False
+        if second_status == z3.sat
+        else None
+    )
+    return bits, unique
 
 
 def format_grid(bits: list[int]) -> str | None:
@@ -647,9 +664,10 @@ def command_verify(netlist: Netlist, vcd_path: Path) -> None:
 
 
 def command_solve(netlist: Netlist, length: int, timeout_ms: int) -> None:
-    bits = solve_bits(netlist, length, timeout_ms)
+    bits, unique = solve_bits(netlist, length, timeout_ms)
     bit_string = "".join(map(str, bits))
     print(f"input bits ({len(bits)}): {bit_string}")
+    print(f"unique accepted input: {unique}")
     grid = format_grid(bits)
     if grid is not None:
         print("input grid:")

@@ -43,4 +43,5 @@ python3 solve_puzzle.py solve
 The extractor unions the six SKY130 conductor layers, connects adjacent layers
 through their via cuts, and assigns transformed standard-cell pin labels to the
 resulting nets. The solver then symbolically unrolls only the sequential cone
-that can affect `success`.
+that can affect `success` and checks whether the accepted 121-bit input is
+unique.
