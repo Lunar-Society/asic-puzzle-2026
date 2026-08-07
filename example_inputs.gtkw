@@ -1,0 +1,24 @@
+[*]
+[* GTKWave save file for example_inputs.vcd
+[*]
+[dumpfile] "/home/ubuntu/worktrees/vcd-view/example_inputs.vcd"
+[timestart] 0
+[size] 1580 820
+[pos] -1 -1
+[sst_width] 220
+[signals_width] 220
+[sst_expanded] 1
+[sst_vpaned_height] 200
+@28
+puzzle.clk
+puzzle.rst_n
+puzzle.enable
+puzzle.I
+@22
+puzzle.O[7:0]
+@4020
+puzzle.O[7:0]
+@28
+puzzle.success
+[pattern_trace] 1
+[pattern_trace] 0
