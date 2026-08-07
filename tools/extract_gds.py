@@ -30,6 +30,21 @@ CUT_BRIDGE = {67: (67, 68), 68: (68, 69), 69: (69, 70), 70: (70, 71), 71: (71, 7
 
 PORT_NAMES = {"A", "B", "S", "clk", "en", "rst_n", "I", "O", "success",
               "input", "enable", "clock"}
+_BUS_RE = None
+import re as _re
+_PORT_RE = _re.compile(r"^(O|out)\[\d+\]$")
+
+
+def _is_port(text):
+    return text in PORT_NAMES or _PORT_RE.match(text) is not None
+
+
+def _port_dir(name):
+    if name in ("S", "success") or _PORT_RE.match(name):
+        return "output"
+    return "input"
+
+
 PIN_LABEL_LAYER = 67   # signal pins are labelled on li1
 
 
@@ -169,7 +184,7 @@ def extract(gds_path, top_name=None, verbose=True):
                 if name_region_on_layer(t, x, y, L):
                     named += 1
                     break
-        elif t in PORT_NAMES:
+        elif _is_port(t):
             # try the label's own layer first, then others
             order = [lab.layer] + [L for L in (70, 69, 68, 67, 71, 72)
                                    if L != lab.layer]
@@ -234,17 +249,9 @@ def extract(gds_path, top_name=None, verbose=True):
             inst.conns[pin] = root_final[root]
             nl.add_net(root_final[root])
     # ports
-    for nm in set(net_name.values()):
-        pass
     for root, nm in net_name.items():
-        if nm in ("A", "B", "I", "input", "serial_in"):
-            nl.ports[nm] = "input"
-        elif nm in ("clk", "clock", "en", "enable", "rst_n"):
-            nl.ports[nm] = "input"
-        elif nm in ("S", "success"):
-            nl.ports[nm] = "output"
-        elif nm.startswith("O") or nm == "O":
-            nl.ports[nm] = "output"
+        if _is_port(nm):
+            nl.ports[nm] = _port_dir(nm)
     for nm in net_name.values():
         nl.add_net(nm)
     return nl
