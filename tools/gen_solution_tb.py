@@ -51,7 +51,7 @@ def main():
                      f'(O>=32 && O<127)?O:8\'h2e, success);')
         L.append("    #4999 clk=0;")
     # drain a few more cycles in case the stream continues past the schedule
-    L.append("    begin : drain integer c; for (c=0;c<40;c=c+1) begin")
+    L.append("    begin : drain integer c; for (c=0;c<400;c=c+1) begin")
     L.append("      enable=0; I=0; #5000 clk=1; #1 "
              '$display("drain %0d: O=%02x (%s) success=%b", c, O, '
              "(O>=32 && O<127)?O:8'h2e, success); #4999 clk=0; end end")

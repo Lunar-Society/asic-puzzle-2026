@@ -60,17 +60,34 @@ by an evolving state machine (not just stored).
 - **Answer string (success output): `(* TWO STARS *)`** (fail output is
   `TRY AGAIN`). Stable across 3 independent satisfying inputs.
 
-## Key insight: the checker is linear
+## How the checker works (verified on the full netlist)
 
-- Only **121 of 242** input bits are forced by `success` (the *last* bits shifted
-  in); the first 121 are don't-cares. Hence 2¹²¹ accepting inputs — no unique
-  password.
-- The **accepting input set is an affine subspace over GF(2)** (XOR-combinations
-  of solutions still succeed). So `success = (linear signature of input ==
-  hidden constant)` — LFSR/CRC-style. The output-generator flops update
-  non-linearly (they decode ASCII).
-- Open: the success fan-in cone (79 flops) over-approximates the true support
-  (~28 behave linearly); need to isolate the real checker registers.
+- `success` is a **pure positional bit-check (a subcube)**, not an LFSR/CRC.
+  Confirmed on the full netlist: flipping any one of **121 specific input
+  positions keeps success; flipping any of the other 121 breaks it**, and
+  randomizing all 121 "ignored" bits keeps success (15/15 trials). The accepting
+  set is affine (40/40 XOR-closure trials) precisely because it's a subcube.
+- Concretely: the **first 121 input bits are ignored**; the **last 121 must
+  equal a fixed 121-bit constant**. Hence 2¹²¹ accepting inputs, no unique
+  password. The required constant is essentially random (Berlekamp–Massey linear
+  complexity 61/121), i.e. a hardwired key, not an LFSR sequence, and it does not
+  decode to ASCII.
+- This resolves the 121-vs-92-flops paradox: the chip does **not** store 121
+  bits. It checks each incoming bit against an expected value as it streams by
+  and ANDs the result into one flag — architecture = **cycle counter +
+  combinational expected-bit ROM + 1-bit accumulator flag** (matches the small
+  4-bit counter groups seen in the flop dependency graph). The output generator
+  is separate and updates non-linearly (ASCII decode).
+
+## Output generator = state -> message decoder
+
+After `enable` drops it streams an ASCII message chosen by the final state:
+- `(* TWO STARS *)` on success (the answer);
+- otherwise a state-keyed message: `TRY AGAIN` (default, ~99% of random inputs),
+  `EMPTY SKY` (all-zeros input), `BIG BANG` (all-ones input).
+- Cosmic theme throughout (sky / big bang / two stars / ad astra). More hidden
+  messages may exist for other special patterns — needs selector reversal to
+  enumerate exhaustively.
 
 ## Easter eggs found so far
 
@@ -78,8 +95,9 @@ by an evolving state machine (not just stored).
   (`INTERNAL_3`/`INTERNAL_7`) below the circuit decodes as
   **`PER ARENAM AD ASTRA`** — pun on *per aspera ad astra*, "through the **sand**
   (silicon) to the stars".
-- **Output strings:** `TRY AGAIN` (fail), `(* TWO STARS *)` (success, OCaml
-  comment styling), `EMPTY SKY` (appears when `enable` drops mid-load).
+- **Output strings (message table):** `TRY AGAIN` (default fail),
+  `(* TWO STARS *)` (success, OCaml comment styling), `EMPTY SKY` (all-zeros
+  input), `BIG BANG` (all-ones input). Possibly more.
 - **VCD:** timestamp `Sat Dec 31 23:59:60 2016` (the real 2016 leap second);
   `$version` reads "Leave no stone unturned!".
 - **To verify:** odd labels inside the `conb_1` cell (`no_jumper_check`,
