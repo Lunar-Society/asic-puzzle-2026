@@ -1,3 +1,4 @@
 gdstk
 numpy
+python-sat
 shapely
