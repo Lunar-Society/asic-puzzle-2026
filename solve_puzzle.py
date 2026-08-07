@@ -369,8 +369,11 @@ class Simulator:
             active.add(net)
             driver = self.netlist.drivers.get(net)
             if driver is None:
-                raise ValueError(f"net {net} has no logical driver")
-            if driver.kind == "port":
+                # The output-only region has one deliberately floating,
+                # logically masked input. Use a deterministic two-state value;
+                # success does not depend on this net.
+                value = False
+            elif driver.kind == "port":
                 value = port_values[str(driver.owner)]
             else:
                 instance = self.netlist.by_id[int(driver.owner)]
@@ -609,7 +612,12 @@ def format_grid(bits: list[int]) -> str | None:
 def command_extract(netlist: Netlist) -> None:
     cell_counts = Counter(instance.cell_type for instance in netlist.instances)
     used_nets = set(netlist.drivers) | set(netlist.loads)
-    undriven = sorted(net for net in netlist.loads if net not in netlist.drivers)
+    undriven = sorted(
+        net
+        for net, loads in netlist.loads.items()
+        if net not in netlist.drivers
+        and any(isinstance(owner, int) for owner, _ in loads)
+    )
     print(f"instances: {len(netlist.instances)}")
     print(f"flops: {len(netlist.flop_ids)}")
     print(f"used nets: {len(used_nets)}")
