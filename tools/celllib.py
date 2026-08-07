@@ -60,8 +60,38 @@ SEQ_CELLS = {
 
 # Cells with no logical behaviour (physical fill / power).  Ignored by the sim.
 PHYSICAL_CELLS = {
-    "decap", "tapvpwrvgnd", "tap", "fill", "diode", "fakediode",
+    "decap", "tapvpwrvgnd", "tap", "fill", "diode", "fakediode", "antenna",
 }
+
+
+def _load_from_liberty():
+    """Extend/override COMB_CELLS with every single-output combinational cell
+    defined in the sky130 Liberty, so the full puzzle's cell set is covered
+    without hand-coding. Silently no-ops if the PDK is unavailable."""
+    try:
+        import liberty
+        path = liberty.default_lib_path()
+        cells = liberty.parse_liberty(path)
+    except Exception as e:  # noqa: BLE001 - optional dependency on the PDK
+        return 0
+    added = 0
+    for name, spec in cells.items():
+        base = base_name(name)
+        if base in SEQ_CELLS or base in PHYSICAL_CELLS or base == "conb":
+            continue
+        if spec["ff"]:
+            continue
+        outs = spec["outputs"]
+        if len(outs) != 1 or not spec["inputs"]:
+            continue
+        out_pin, expr = next(iter(outs.items()))
+        try:
+            func = liberty.compile_function(expr, spec["inputs"])
+        except Exception:  # noqa: BLE001
+            continue
+        COMB_CELLS[base] = (list(spec["inputs"]), out_pin, func)
+        added += 1
+    return added
 
 POWER_PINS = {"VPWR", "VGND", "VPB", "VNB", "VNW", "VPW"}
 
@@ -87,10 +117,14 @@ def base_name(cell_type: str) -> str:
 def classify(cell_type: str):
     """Return ('comb'|'seq'|'phys'|'unknown', base_name)."""
     b = base_name(cell_type)
-    if b in COMB_CELLS:
-        return "comb", b
     if b in SEQ_CELLS:
         return "seq", b
     if b in PHYSICAL_CELLS:
         return "phys", b
+    if b in COMB_CELLS:
+        return "comb", b
     return "unknown", b
+
+
+# Populate COMB_CELLS from the Liberty (needs base_name/classify defined above).
+_LIBERTY_CELLS_LOADED = _load_from_liberty()
