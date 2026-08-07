@@ -26,3 +26,21 @@ You'll find the following files related to the warm-up puzzle:
   connections, corresponding to cell and net names.
 - `warmup/04_final.gds`: The final manufacturable layout file, with many internal names
   removed
+
+### Reproducible solver
+
+`solve_puzzle.py` reconstructs the standard-cell netlist from the GDS geometry,
+checks its simulator against the supplied VCD, and uses Z3 to search for an
+input that asserts `success`.
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 solve_puzzle.py extract
+python3 solve_puzzle.py verify
+python3 solve_puzzle.py solve
+```
+
+The extractor unions the six SKY130 conductor layers, connects adjacent layers
+through their via cuts, and assigns transformed standard-cell pin labels to the
+resulting nets. The solver then symbolically unrolls only the sequential cone
+that can affect `success`.
